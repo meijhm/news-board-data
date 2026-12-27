@@ -31,8 +31,9 @@ def translate_zh(text):
         try:
             _, body = http_get(url, timeout=12)
             parsed = json.loads(body)
-            zh = (parsed[0] if isinstance(parsed, list) and parsed
-                  else "").strip()
+            while isinstance(parsed, list) and parsed:
+                parsed = parsed[0]
+            zh = parsed.strip() if isinstance(parsed, str) else ""
             if zh:
                 break
         except Exception as e:
