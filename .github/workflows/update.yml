@@ -1,0 +1,27 @@
+name: update-news
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: update-news
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 gen.py
+      - name: publish to data branch (single-commit, no history growth)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan data
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          git add news.json
+          git commit -m "news $(date -u +%FT%TZ)"
+          git push -f origin data
