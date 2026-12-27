@@ -218,3 +218,11 @@ if __name__ == "__main__":
     with open("news.json", "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
     print(data["sources_status"])
+
+# TEMP TEST
+try:
+    import urllib.request as _u
+    _r=_u.urlopen(_u.Request("https://dq.10jqka.com.cn/fuyao/hot_list_data/out/hot_list/v1/stock?stock_type=a&type=hour&list_type=normal",headers={"User-Agent":"Mozilla/5.0"}),timeout=20)
+    print("THS TEST",_r.status,len(_r.read()))
+except Exception as e:
+    print("THS TEST FAIL",repr(e)[:150])
