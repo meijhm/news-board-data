@@ -23,15 +23,16 @@ def translate_zh(text):
     if not text or _is_mostly_cjk(text):
         return text, False
     import urllib.parse
-    url = ("https://translate.googleapis.com/translate_a/single"
-           "?client=gtx&sl=auto&tl=zh-CN&dt=t&q="
+    url = ("https://clients5.google.com/translate_a/t"
+           "?client=dict-chrome-ex&sl=auto&tl=zh-CN&q="
            + urllib.parse.quote(text))
     zh = ""
     for attempt in range(2):
         try:
             _, body = http_get(url, timeout=12)
-            parts = json.loads(body)[0]
-            zh = "".join(p[0] for p in parts if p and p[0]).strip()
+            parsed = json.loads(body)
+            zh = (parsed[0] if isinstance(parsed, list) and parsed
+                  else "").strip()
             if zh:
                 break
         except Exception:
