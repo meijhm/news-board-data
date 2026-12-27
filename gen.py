@@ -35,7 +35,8 @@ def translate_zh(text):
                   else "").strip()
             if zh:
                 break
-        except Exception:
+        except Exception as e:
+            print("translate fail:", repr(e)[:120])
             zh = ""
         time.sleep(1.5 * (attempt + 1))
     if not zh:
