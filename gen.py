@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate news.json for blog 实时热点新闻看板. Run by GitHub Actions every 30 min.
-Sources: Google News zh, Hacker News, Polymarket, Google Trends.
+Sources: Google News zh, Hacker News, Polymarket, Google Trends,
+Chinese hot lists via newsnow public API (third-party, links domain-checked).
 English titles machine-translated to zh-CN via gtx endpoint.
 Personal learning project, as-is, no maintenance commitment.
 """
@@ -170,6 +171,39 @@ def _fetch_trends(geo):
     return _translate_items(items)
 
 
+NEWSNOW_SOURCES = [
+    ("baidu", "百度热搜", "baidu.com"),
+    ("weibo", "微博热搜", "weibo.com"),
+    ("zhihu", "知乎热榜", "zhihu.com"),
+    ("cls-hot", "财联社热门", "cls.cn"),
+    ("toutiao", "今日头条", "toutiao.com"),
+]
+
+
+def _fetch_newsnow(sid, name, domain):
+    """Chinese hot list via newsnow public API. Drop items whose link
+    is not https on the platform's own domain (anti-hijack check)."""
+    from urllib.parse import urlparse
+    _, body = http_get(f"https://newsnow.busiyi.world/api/s?id={sid}",
+                       timeout=15)
+    out = []
+    for it in (json.loads(body).get("items") or [])[:15]:
+        title = (it.get("title") or "").strip()
+        url = it.get("url") or it.get("mobileUrl") or ""
+        host = urlparse(url).hostname or ""
+        if not title or not url.startswith("https://"):
+            continue
+        if host != domain and not host.endswith("." + domain):
+            continue
+        extra = it.get("extra") or {}
+        out.append({"title": title, "title_orig": title, "url": url,
+                    "source": name, "time": "",
+                    "metric_label": "热度" if extra.get("info") else "",
+                    "metric_value": extra.get("info") or "",
+                    "translated": False})
+    return out
+
+
 def _news_board_fetch():
     """Fetch all sources in parallel; one failure doesn't sink the rest."""
     from concurrent.futures import ThreadPoolExecutor
@@ -182,8 +216,11 @@ def _news_board_fetch():
         "trends_us": lambda: _fetch_trends("US"),
         "trends_tw": lambda: _fetch_trends("TW"),
     }
+    for sid, name, domain in NEWSNOW_SOURCES:
+        jobs[f"zh_{sid}"] = (lambda sid=sid, name=name, domain=domain:
+                              _fetch_newsnow(sid, name, domain))
     data, status = {}, {}
-    with ThreadPoolExecutor(max_workers=7) as ex:
+    with ThreadPoolExecutor(max_workers=12) as ex:
         futs = {k: ex.submit(fn) for k, fn in jobs.items()}
         for k, fut in futs.items():
             try:
@@ -210,6 +247,8 @@ def _news_board_fetch():
             "hn_now": data["hn_now"], "hn_week": data["hn_week"],
             "polymarket": data["polymarket"],
             "trends_us": data["trends_us"], "trends_tw": data["trends_tw"],
+            "zh_hot": {sid: data[f"zh_{sid}"]
+                       for sid, _, _ in NEWSNOW_SOURCES},
             "sources_status": status}
 
 
